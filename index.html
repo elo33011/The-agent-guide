@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When to build an agent</title>
+<meta name="claude:search" content="An explainer page that walks a six-step ladder from traditional code to LLM calls, RAG, agents, agents with MCP tools and agent-to-agent (A2A). Each step says when to move up, with network engineering examples, plus a checklist that suggests the lowest level you need and a comparison table. It also gives background and a glossary, an autonomy dial, eight habits for using AI sensibly and red flags. Also known as an agent decision guide or AI architecture ladder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Single bright theme by choice. Layout idea: one vertical ladder, six numbered rungs; each rung has the same five labelled rows. */
+:root{
+  --bg:#f5f8ff; --surface:#ffffff; --ink:#14202b; --muted:#52606d; --line:#d8dee5;
+  --accent:#2563eb;--c1:#2563eb; --c2:#7c3aed; --c3:#059669; --c4:#d97706; --c5:#db2777; --c6:#0891b2; --signal:#b4400c;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.55}
+h1,h2,h3{text-wrap:balance;line-height:1.2;margin:0}
+p{margin:0}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+<style>
+.top{max-width:880px;margin:0 auto;padding:48px 20px 8px;display:flex;flex-direction:column;gap:20px}
+.bar{height:6px;border-radius:3px;max-width:68ch;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3),var(--c4),var(--c5),var(--c6))}
+.kicker{font-family:var(--mono);font-size:13px;color:var(--c2);letter-spacing:.04em}
+.top h1{background:linear-gradient(90deg,var(--c1),var(--c2),var(--c5),var(--c4),var(--c3),var(--c6));-webkit-background-clip:text;background-clip:text;color:transparent;font-size:clamp(30px,5vw,44px);font-weight:700;letter-spacing:-.01em}
+.lede{font-size:18px;color:var(--muted);max-width:62ch}
+.rule{border-left:4px solid var(--c1);background:var(--surface);padding:14px 18px;border-radius:0 8px 8px 0;max-width:68ch}
+.rule strong{display:block;margin-bottom:2px}
+.also{font-size:14px;color:var(--muted);margin:0}
+.also a{color:var(--c1)}
+.scn{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 18px;max-width:68ch}
+.scn .lab{display:block;font-family:var(--mono);font-size:12px;letter-spacing:.05em;color:var(--c5);margin-bottom:4px}
+.strip{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.strip a{display:flex;flex-direction:column;gap:2px;height:100%;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);font-size:14px;font-weight:500;line-height:1.3}
+.strip a:hover{border-color:var(--accent)}
+.strip .n{font-family:var(--mono);font-size:12px;color:var(--muted)}
+@media (max-width:760px){.strip{grid-template-columns:repeat(2,1fr)}}
+</style>
+<div class="kicker">AGENT DECISION GUIDE</div>
+<h1>When to build an agent</h1>
+<div class="bar" aria-hidden="true"></div>
+<p class="lede">Each step up this ladder adds capability and removes predictability. Start at step 1 and climb only when you can name what the step below failed to do.</p>
+<div class="rule"><strong>The rule</strong>Use the lowest step that passes your tests. A step is justified by a specific job the lower step cannot do, never by how modern it feels.</div>
+<div class="scn"><span class="lab">RUNNING EXAMPLE</span>Finance is moving to floor 3 at site B and needs its own VLAN 120. Each step below shows how that one job is handled, and why the job outgrows the step before it.</div>
+<ol class="strip" aria-label="The six steps">
+  <li><a href="#l1"><span class="n">STEP 1</span>Traditional code</a></li>
+  <li><a href="#l2"><span class="n">STEP 2</span>LLM call</a></li>
+  <li><a href="#l3"><span class="n">STEP 3</span>RAG</a></li>
+  <li><a href="#l4"><span class="n">STEP 4</span>Agent</a></li>
+  <li><a href="#l5"><span class="n">STEP 5</span>Agent with MCP</a></li>
+  <li><a href="#l6"><span class="n">STEP 6</span>Agents over A2A</a></li>
+</ol>
+<p class="also">Also on this page: <a href="#background">Background and glossary</a> · <a href="#sense">Using AI sensibly</a> · <a href="#reading">Further reading</a></p>
+</header>
+
+<section class="bg" id="background" aria-labelledby="hb">
+<style>
+.bg{max-width:880px;margin:0 auto;padding:24px 20px 0}
+.bg h2,.sense h2{font-size:26px;font-weight:600}
+.bg .intro,.sense .intro{color:var(--muted);margin-top:6px;max-width:66ch}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:18px}
+.trio article{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;padding:16px 18px}
+.trio h3{font-size:17px;color:color-mix(in srgb,var(--c) 75%,#000);margin-bottom:6px}
+.trio p{font-size:15px}
+.slide{margin:16px 0 0;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+.slide svg{display:block;min-width:560px;width:100%;height:auto}
+.slide text{fill:var(--ink);font-family:var(--sans);font-size:13px}
+.slide .sm{fill:var(--muted);font-size:12px;font-family:var(--mono)}
+.slide .n{fill:#fff;font-family:var(--mono);font-size:14px;font-weight:500}
+.slide figcaption{margin-top:8px;font-size:14px;color:var(--muted)}
+.bg h3.sub{font-size:18px;margin:26px 0 10px}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 24px;margin:0}
+.gloss div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.gloss dt{font-weight:600;font-size:15px}
+.gloss dd{margin:2px 0 0;font-size:14px;color:var(--muted)}
+</style>
+<h2 id="hb">Background: what you are choosing between</h2>
+<p class="intro">Before the ladder, three things worth knowing. They explain why the advice is to start small.</p>
+<div class="trio">
+  <article style="--c:var(--c1)"><h3>What the AI actually is</h3><p>A large language model writes text one small piece at a time, based on patterns in the huge amount of writing it was trained on. That makes it fast, fluent and flexible. It does not make it a database or a calculator. It can sound certain while being wrong, it knows nothing newer than its training unless you tell it, and the same question can get different answers.</p></article>
+  <article style="--c:var(--c4)"><h3>Workflow or agent</h3><p>In a <b>workflow</b> you write the path in code and use the model for the fuzzy steps. In an <b>agent</b> the model chooses the path as it goes. Steps 1 to 3 below are workflows; steps 4 to 6 are agents. Anthropic's guide to building agents advises finding the simplest solution that works and adding complexity only when needed, which can mean not building an agent at all.</p></article>
+  <article style="--c:var(--c5)"><h3>Why climb slowly</h3><p>Each step trades predictability for flexibility. It also costs more: more model calls, more time, more things that can fail, and failures that are harder to spot and repeat. A simple system you can test beats a clever one you can only hope about.</p></article>
+</div>
+<figure class="slide">
+  <svg viewBox="0 0 660 100" role="img" aria-label="A bar from predictable and cheap on the left to flexible and costly on the right, with the six steps placed along it">
+    <defs><linearGradient id="gs" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--c3)"/><stop offset=".55" style="stop-color:var(--c4)"/><stop offset="1" style="stop-color:var(--c5)"/></linearGradient></defs>
+    <text class="sm" x="30" y="24">more predictable, cheaper</text>
+    <text class="sm" x="630" y="24" text-anchor="end">more flexible, costlier</text>
+    <rect x="30" y="44" width="600" height="14" rx="7" fill="url(#gs)" opacity=".35"/>
+    <circle cx="30" cy="51" r="16" style="fill:var(--c1)"/><text class="n" x="30" y="56" text-anchor="middle">1</text>
+    <circle cx="150" cy="51" r="16" style="fill:var(--c2)"/><text class="n" x="150" y="56" text-anchor="middle">2</text>
+    <circle cx="270" cy="51" r="16" style="fill:var(--c3)"/><text class="n" x="270" y="56" text-anchor="middle">3</text>
+    <circle cx="390" cy="51" r="16" style="fill:var(--c4)"/><text class="n" x="390" y="56" text-anchor="middle">4</text>
+    <circle cx="510" cy="51" r="16" style="fill:var(--c5)"/><text class="n" x="510" y="56" text-anchor="middle">5</text>
+    <circle cx="630" cy="51" r="16" style="fill:var(--c6)"/><text class="n" x="630" y="56" text-anchor="middle">6</text>
+    <text x="30" y="90" text-anchor="start">Code</text>
+    <text x="150" y="90" text-anchor="middle">LLM call</text>
+    <text x="270" y="90" text-anchor="middle">RAG</text>
+    <text x="390" y="90" text-anchor="middle">Agent</text>
+    <text x="510" y="90" text-anchor="middle">Agent + MCP</text>
+    <text x="640" y="90" text-anchor="end">A2A</text>
+  </svg>
+  <figcaption>Moving right buys flexibility and costs predictability. Steps 1 to 3 are workflows you design; steps 4 to 6 let the model choose the path.</figcaption>
+</figure>
+<h3 class="sub">Plain-English glossary</h3>
+<dl class="gloss">
+  <div><dt>LLM (large language model)</dt><dd>The AI engine that reads and writes text.</dd></div>
+  <div><dt>Prompt</dt><dd>The instructions and information you give the model for one request.</dd></div>
+  <div><dt>Token</dt><dd>A small chunk of text, about three quarters of a word. Models have limits and prices counted in tokens.</dd></div>
+  <div><dt>Context window</dt><dd>How much text the model can see in one request.</dd></div>
+  <div><dt>Hallucination</dt><dd>A confident answer that is wrong or made up.</dd></div>
+  <div><dt>Tool</dt><dd>Something the AI can ask the app to do, such as read a device or look up a ticket.</dd></div>
+  <div><dt>Workflow</dt><dd>A fixed sequence you design in code, using the model at some steps.</dd></div>
+  <div><dt>Agent</dt><dd>A model that repeatedly picks a step, uses tools, reads the result and decides what to do next.</dd></div>
+  <div><dt>RAG</dt><dd>Looking up your own documents first, then answering from what was found.</dd></div>
+  <div><dt>MCP</dt><dd>A standard plug for connecting AI apps to tools and data. Anthropic introduced it in November 2024.</dd></div>
+  <div><dt>A2A</dt><dd>A standard way for one agent to hand a task to another. Google introduced it in April 2025, and it is now an open project under the Linux Foundation.</dd></div>
+  <div><dt>Human in the loop</dt><dd>A person reviews or approves before the AI's action takes effect.</dd></div>
+</dl>
+</section>
+
+<main>
+<style>
+main{max-width:880px;margin:0 auto;padding:24px 20px 56px;display:flex;flex-direction:column;gap:20px}
+.rung{display:grid;grid-template-columns:56px 1fr;gap:20px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px;scroll-margin-top:16px}
+.badge{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-family:var(--mono);font-weight:500;font-size:20px;background:var(--c);color:#fff}
+.rung h2{font-size:24px;font-weight:600}
+.what{color:var(--muted);margin-top:6px;max-width:64ch}
+.rows{display:grid;grid-template-columns:130px 1fr;gap:12px 20px;margin:20px 0 0}
+.rows dt{font-family:var(--mono);font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.rows dd{margin:0;max-width:64ch}
+.rows dt.up,.rows dd.up{color:var(--signal)}
+.rows dd.up{font-weight:500}
+code{font-family:var(--mono);font-size:.9em;background:color-mix(in srgb,var(--accent) 10%,transparent);padding:1px 5px;border-radius:4px}
+@media (max-width:620px){
+  .rung{grid-template-columns:1fr;gap:12px;padding:18px}
+  .rows{grid-template-columns:1fr;gap:2px}
+  .rows dd{margin-bottom:12px}
+}
+
+.viz{margin:20px 0 0;padding:16px;border:1px solid var(--line);border-radius:10px;overflow-x:auto;background:var(--bg)}
+.viz svg{display:block;min-width:560px;width:100%;height:auto}
+.viz .box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.viz .hot{fill:color-mix(in srgb,var(--accent) 16%,var(--surface));stroke:var(--accent)}
+.viz .dash{stroke-dasharray:5 4;fill:none;stroke:var(--muted)}
+.viz .ghost{fill:var(--surface);stroke:var(--line);stroke-width:1.5;stroke-dasharray:3 3}
+.viz text{fill:var(--ink);font-family:var(--sans);font-size:14px}
+.viz .sm{fill:var(--muted);font-size:12px;font-family:var(--mono)}
+.viz .eq{fill:var(--accent);font-size:24px;font-weight:600}
+.viz .arrow{stroke:var(--accent);stroke-width:2;fill:none}
+.viz .ln{stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.viz marker path{fill:var(--accent)}
+.viz figcaption{margin-top:12px;color:var(--muted);font-size:14px}
+
+/* colour: each step owns one hue (--c), used by its stripe, badge, diagram and "move up" row */
+#l1{--c:var(--c1)}
+#l2{--c:var(--c2)}
+#l3{--c:var(--c3)}
+#l4{--c:var(--c4)}
+#l5{--c:var(--c5)}
+#l6{--c:var(--c6)}
+.rung{border-top:5px solid var(--c);box-shadow:0 6px 20px -12px color-mix(in srgb,var(--c) 60%,transparent)}
+.rung h2{color:color-mix(in srgb,var(--c) 75%,#000)}
+.rows dt.up,.rows dd.up{color:color-mix(in srgb,var(--c) 70%,#000)}
+.rows dt{color:var(--muted)}
+.viz{background:color-mix(in srgb,var(--c) 6%,#fff);border-color:color-mix(in srgb,var(--c) 25%,var(--line))}
+.viz .hot{fill:color-mix(in srgb,var(--c) 18%,#fff);stroke:var(--c)}
+.viz .arrow{stroke:var(--c)}
+.viz marker path{fill:var(--c)}
+.viz .eq{fill:var(--c)}
+.viz .dash{stroke:color-mix(in srgb,var(--c) 60%,#fff)}
+code{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.strip li:nth-child(1) a{--c:var(--c1)}.strip li:nth-child(2) a{--c:var(--c2)}.strip li:nth-child(3) a{--c:var(--c3)}
+.strip li:nth-child(4) a{--c:var(--c4)}.strip li:nth-child(5) a{--c:var(--c5)}.strip li:nth-child(6) a{--c:var(--c6)}
+.strip li a{border-top:4px solid var(--c)}
+.strip li a:hover{border-color:var(--c);background:color-mix(in srgb,var(--c) 8%,#fff)}
+.strip li .n{color:color-mix(in srgb,var(--c) 75%,#000)}
+.compare tbody tr:nth-child(1) td:first-child{box-shadow:inset 5px 0 var(--c1)}
+.compare tbody tr:nth-child(2) td:first-child{box-shadow:inset 5px 0 var(--c2)}
+.compare tbody tr:nth-child(3) td:first-child{box-shadow:inset 5px 0 var(--c3)}
+.compare tbody tr:nth-child(4) td:first-child{box-shadow:inset 5px 0 var(--c4)}
+.compare tbody tr:nth-child(5) td:first-child{box-shadow:inset 5px 0 var(--c5)}
+.compare tbody tr:nth-child(6) td:first-child{box-shadow:inset 5px 0 var(--c6)}
+</style>
+
+<section class="rung" id="l1" aria-labelledby="h1">
+  <div class="badge" style="--n:1">1</div>
+  <div>
+    <h2 id="h1">Traditional programming</h2>
+    <p class="what">You write the rules. The same input gives the same output every time.</p>
+    <figure class="viz">
+      <svg viewBox="0 0 640 150" role="img" aria-label="A data model goes through fixed rules and produces the identical config on every run">
+        <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="box" x="10" y="45" width="110" height="60" rx="8"/>
+        <text x="65" y="72" text-anchor="middle">YAML data</text>
+        <text x="65" y="90" text-anchor="middle">model</text>
+        <rect class="dash" x="170" y="2" width="120" height="30" rx="8"/>
+        <text x="230" y="22" text-anchor="middle">Coding agent</text>
+        <path class="arrow" d="M230 32V43" marker-end="url(#a1)" style="stroke-dasharray:4 3"/>
+        <text class="sm" x="300" y="22" text-anchor="start">writes + tests the code</text>
+        <rect class="hot" x="170" y="45" width="120" height="60" rx="8"/>
+        <text x="230" y="72" text-anchor="middle">Rules in code</text>
+        <text class="sm" x="230" y="90" text-anchor="middle">no model</text>
+        <path class="arrow" d="M120 75H168" marker-end="url(#a1)"/>
+        <path class="arrow" d="M290 75H372" marker-end="url(#a1)"/>
+        <rect class="box" x="380" y="38" width="70" height="74" rx="8"/>
+        <line class="ln" x1="390" y1="54" x2="440" y2="54"/>
+        <line class="ln" x1="390" y1="66" x2="426" y2="66"/>
+        <line class="ln" x1="390" y1="78" x2="440" y2="78"/>
+        <line class="ln" x1="390" y1="90" x2="426" y2="90"/>
+        <text class="sm" x="415" y="132" text-anchor="middle">run 1</text>
+        <rect class="box" x="470" y="38" width="70" height="74" rx="8"/>
+        <line class="ln" x1="480" y1="54" x2="530" y2="54"/>
+        <line class="ln" x1="480" y1="66" x2="516" y2="66"/>
+        <line class="ln" x1="480" y1="78" x2="530" y2="78"/>
+        <line class="ln" x1="480" y1="90" x2="516" y2="90"/>
+        <text class="sm" x="505" y="132" text-anchor="middle">run 2</text>
+        <rect class="box" x="560" y="38" width="70" height="74" rx="8"/>
+        <line class="ln" x1="570" y1="54" x2="620" y2="54"/>
+        <line class="ln" x1="570" y1="66" x2="606" y2="66"/>
+        <line class="ln" x1="570" y1="78" x2="620" y2="78"/>
+        <line class="ln" x1="570" y1="90" x2="606" y2="90"/>
+        <text class="sm" x="595" y="132" text-anchor="middle">run 3</text>
+        <text class="eq" x="460" y="82" text-anchor="middle">=</text>
+        <text class="eq" x="550" y="82" text-anchor="middle">=</text>
+
+      </svg>
+      <figcaption>A coding agent can help write the code. Once it ships, the same VLAN 120 data gives the same site B config on every run.</figcaption>
+    </figure>
+    <dl class="rows">
+      <dt>Use when</dt><dd>You can write the rules down and the result must be exact, repeatable and auditable.</dd>
+      <dt>Example</dt><dd>Finance moves to floor 3 at site B. Code renders the NXOS config for VLAN 120 on the site B switches from the YAML data model. The same model gives the same config on every run.</dd>
+      <dt>Build it with</dt><dd>An agentic coding tool such as Claude Code can write the template and its tests for you. The model works while you build. Once the code ships, no model runs, so the output stays deterministic. Review the diff and run the tests as you would for a colleague's code.</dd>
+      <dt>You get</dt><dd>Identical results, unit tests, a clean audit trail and near-zero cost per run.</dd>
+      <dt>You give up</dt><dd>Anything outside the rules. Messy or free-form input breaks it.</dd>
+      <dt class="up">Move up when</dt><dd class="up">The input is free text, or the right answer needs judgment you cannot express as rules.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="rung" id="l2" aria-labelledby="h2">
+  <div class="badge" style="--n:2">2</div>
+  <div>
+    <h2 id="h2">LLM call</h2>
+    <p class="what">One prompt in, one response out. The output is probabilistic, so two runs can differ.</p>
+    <figure class="viz">
+      <svg viewBox="0 0 640 150" role="img" aria-label="One prompt goes to a language model, which can return different replies; a validation step decides what to keep">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="box" x="10" y="50" width="110" height="50" rx="8"/>
+        <text x="65" y="80" text-anchor="middle">Request email</text>
+        <rect class="hot" x="170" y="40" width="110" height="70" rx="8"/>
+        <text x="225" y="72" text-anchor="middle">LLM</text>
+        <text class="sm" x="225" y="92" text-anchor="middle">one call</text>
+        <path class="arrow" d="M120 75H168" marker-end="url(#a2)"/>
+        <rect class="box" x="340" y="8" width="130" height="34" rx="8"/>
+        <text x="405" y="30" text-anchor="middle">Add VLAN 120</text>
+        <path class="arrow" d="M280 75L338 25" marker-end="url(#a2)"/>
+        <path class="arrow" d="M470 25L518 65" marker-end="url(#a2)"/>
+        <rect class="box" x="340" y="58" width="130" height="34" rx="8"/>
+        <text x="405" y="80" text-anchor="middle">Finance gets 120</text>
+        <path class="arrow" d="M280 75L338 75" marker-end="url(#a2)"/>
+        <path class="arrow" d="M470 75L518 75" marker-end="url(#a2)"/>
+        <rect class="box" x="340" y="108" width="130" height="34" rx="8"/>
+        <text x="405" y="130" text-anchor="middle">VLAN 120: finance</text>
+        <path class="arrow" d="M280 75L338 125" marker-end="url(#a2)"/>
+        <path class="arrow" d="M470 125L518 85" marker-end="url(#a2)"/>
+        <rect class="dash" x="520" y="50" width="110" height="50" rx="8"/>
+        <text x="575" y="72" text-anchor="middle">Validate</text>
+        <text class="sm" x="575" y="90" text-anchor="middle">code or human</text>
+
+      </svg>
+      <figcaption>The same email can yield differently worded drafts, so code or a reviewer checks the fields before anything is used.</figcaption>
+    </figure>
+    <dl class="rows">
+      <dt>Use when</dt><dd>The job is language or fuzzy judgment, and a person or a check in code can verify the result.</dd>
+      <dt>Example</dt><dd>The request arrives as an email: &ldquo;please give finance on floor 3 at site B their own VLAN&rdquo;. One LLM call extracts site, floor and team into the data model's fields and drafts the change description. Code validates the fields before step 1 uses them.</dd>
+      <dt>Controls</dt><dd>Ask for structured output and validate it against a schema. Keep temperature low. Let code do the arithmetic and lookups.</dd>
+      <dt>You give up</dt><dd>Exactness. The model can state wrong facts about anything that is not in the prompt.</dd>
+      <dt class="up">Move up when</dt><dd class="up">Good answers depend on your own content that the model never saw in training.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="rung" id="l3" aria-labelledby="h3">
+  <div class="badge" style="--n:3">3</div>
+  <div>
+    <h2 id="h3">RAG (retrieval-augmented generation)</h2>
+    <p class="what">Search your documents first, put the matching passages in the prompt, then let the model answer from them.</p>
+    <figure class="viz">
+      <svg viewBox="0 0 640 150" role="img" aria-label="A question searches an index built from your documents, the top passages go to the model, and the answer cites its source">
+        <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="box" x="140" y="8" width="80" height="28" rx="8"/>
+        <rect class="box" x="135" y="14" width="80" height="28" rx="8"/>
+        <rect class="box" x="130" y="20" width="80" height="28" rx="8"/>
+        <text x="170" y="39" text-anchor="middle">standards</text>
+        <path class="arrow" d="M170 50V60" marker-end="url(#a3)"/>
+        <rect class="box" x="10" y="62" width="90" height="50" rx="8"/>
+        <text x="55" y="84" text-anchor="middle">VLAN for</text>
+        <text x="55" y="101" text-anchor="middle">finance?</text>
+        <rect class="box" x="125" y="62" width="90" height="50" rx="8"/>
+        <text x="170" y="84" text-anchor="middle">Search</text>
+        <text x="170" y="101" text-anchor="middle">index</text>
+        <rect class="box" x="245" y="62" width="90" height="50" rx="8"/>
+        <text x="290" y="84" text-anchor="middle">Top</text>
+        <text x="290" y="101" text-anchor="middle">passages</text>
+        <rect class="hot" x="365" y="62" width="90" height="50" rx="8"/>
+        <text x="410" y="92" text-anchor="middle">LLM</text>
+        <rect class="box" x="485" y="62" width="145" height="50" rx="8"/>
+        <text x="557" y="84" text-anchor="middle">Range + name</text>
+        <text class="sm" x="557" y="101" text-anchor="middle">cites the source</text>
+        <path class="arrow" d="M100 87H123" marker-end="url(#a3)"/>
+        <path class="arrow" d="M215 87H243" marker-end="url(#a3)"/>
+        <path class="arrow" d="M335 87H363" marker-end="url(#a3)"/>
+        <path class="arrow" d="M455 87H483" marker-end="url(#a3)"/>
+
+      </svg>
+      <figcaption>The model looks up the finance VLAN rule in your standards instead of guessing it.</figcaption>
+    </figure>
+    <dl class="rows">
+      <dt>Use when</dt><dd>Your content is fixed or changes on your schedule, the model's training does not cover it, and each question needs one retrieval and one answer.</dd>
+      <dt>Example</dt><dd>The VLAN needs an ID and a name. The model asks your design standards which ID range and naming rule apply to finance. RAG retrieves that passage and answers with the source cited.</dd>
+      <dt>Update path</dt><dd>Change the document and re-index it. No retraining.</dd>
+      <dt>You give up</dt><dd>Weak retrieval produces confident wrong answers, so you need an evaluation set of real questions. RAG answers; it does not act.</dd>
+      <dt class="up">Move up when</dt><dd class="up">The task needs several dependent steps, or must look at live state instead of documents.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="rung" id="l4" aria-labelledby="h4">
+  <div class="badge hi" style="--n:4">4</div>
+  <div>
+    <h2 id="h4">Agent</h2>
+    <p class="what">The model runs in a loop: pick the next step, run it, read the result, pick again, until the task is done or a limit stops it.</p>
+    <figure class="viz">
+      <svg viewBox="0 0 640 150" role="img" aria-label="The agent loop: decide the next step, act, observe the result, and repeat until done or a limit is reached">
+        <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="box" x="10" y="62" width="85" height="44" rx="8"/>
+        <text x="52" y="82" text-anchor="middle">Can&#8217;t reach</text>
+        <text x="52" y="98" text-anchor="middle">the DC app</text>
+        <rect class="hot" x="125" y="62" width="110" height="44" rx="8"/>
+        <text x="180" y="82" text-anchor="middle">Decide</text>
+        <text class="sm" x="180" y="98" text-anchor="middle">next step</text>
+        <rect class="box" x="265" y="62" width="90" height="44" rx="8"/>
+        <text x="310" y="82" text-anchor="middle">Act</text>
+        <text class="sm" x="310" y="98" text-anchor="middle">run check</text>
+        <rect class="box" x="385" y="62" width="100" height="44" rx="8"/>
+        <text x="435" y="82" text-anchor="middle">Observe</text>
+        <text class="sm" x="435" y="98" text-anchor="middle">read result</text>
+        <path class="arrow" d="M95 84H123" marker-end="url(#a4)"/>
+        <path class="arrow" d="M235 84H263" marker-end="url(#a4)"/>
+        <path class="arrow" d="M355 84H383" marker-end="url(#a4)"/>
+        <path class="arrow" d="M435 106V132H180V108" marker-end="url(#a4)"/>
+        <text class="sm" x="310" y="126" text-anchor="middle">repeat</text>
+        <rect class="dash" x="125" y="8" width="110" height="32" rx="8"/>
+        <text x="180" y="29" text-anchor="middle">Done / limit</text>
+        <path class="arrow" d="M180 62V42" marker-end="url(#a4)"/>
+        <rect class="dash" x="510" y="40" width="120" height="80" rx="8"/>
+        <text class="sm" x="570" y="58" text-anchor="middle">example path</text>
+        <text class="sm" x="570" y="76" text-anchor="middle">trunk → SVI</text>
+        <text class="sm" x="570" y="92" text-anchor="middle">→ routes</text>
+        <text class="sm" x="570" y="108" text-anchor="middle">→ ACL</text>
+
+      </svg>
+      <figcaption>Each check decides the next, until the fault is found or a limit stops the loop.</figcaption>
+    </figure>
+    <dl class="rows">
+      <dt>Use when</dt><dd>The task needs a sequence of steps, and which step comes next depends on what the last one returned. You cannot draw the flowchart in advance.</dd>
+      <dt>Example</dt><dd>The change is live, but finance users at site B cannot reach the data centre app. An agent checks the trunk, then the SVI, then the routes, then the ACL. Each result decides the next check.</dd>
+      <dt>Check first</dt><dd>If you can draw the flowchart in advance, write it as code (step 1) and call the model only at the fuzzy steps.</dd>
+      <dt>Needs</dt><dd>A step limit and a cost budget. Read-only access by default. A log of every step. Human approval before any change.</dd>
+      <dt>You give up</dt><dd>Predictability. The same task can take different paths, and cost and latency grow with every step.</dd>
+      <dt class="up">Move up when</dt><dd class="up">The agent has to reach several different systems.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="rung" id="l5" aria-labelledby="h5">
+  <div class="badge hi" style="--n:5">5</div>
+  <div>
+    <h2 id="h5">Agent with MCP</h2>
+    <p class="what">MCP (Model Context Protocol) is a standard way for an agent to discover and call tools and data sources that servers expose. Write a connector once and any MCP-capable agent can use it.</p>
+    <figure class="viz">
+      <svg viewBox="0 0 640 150" role="img" aria-label="An agent talks one protocol, MCP, to separate servers for NetBox, ServiceNow, GitLab and device CLI">
+        <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="hot" x="10" y="45" width="120" height="70" rx="8"/>
+        <text x="70" y="76" text-anchor="middle">Agent</text>
+        <text class="sm" x="70" y="96" text-anchor="middle">MCP client</text>
+        <rect class="hot" x="178" y="6" width="26" height="138" rx="8"/>
+        <text transform="rotate(-90 191 75)" x="191" y="80" text-anchor="middle">MCP</text>
+        <path class="arrow" d="M130 80H176" marker-end="url(#a5)" marker-start="url(#a5)"/>
+        <rect class="box" x="250" y="8" width="150" height="28" rx="8"/>
+        <text x="325" y="27" text-anchor="middle">NetBox server</text>
+        <path class="arrow" d="M206 22H248" marker-end="url(#a5)"/>
+        <path class="arrow" d="M400 22H430" marker-end="url(#a5)"/>
+        <text class="sm" x="440" y="27" text-anchor="start">intended VLAN 120</text>
+        <rect class="box" x="250" y="45" width="150" height="28" rx="8"/>
+        <text x="325" y="64" text-anchor="middle">ServiceNow server</text>
+        <path class="arrow" d="M206 59H248" marker-end="url(#a5)"/>
+        <path class="arrow" d="M400 59H430" marker-end="url(#a5)"/>
+        <text class="sm" x="440" y="64" text-anchor="start">change for the fix</text>
+        <rect class="box" x="250" y="82" width="150" height="28" rx="8"/>
+        <text x="325" y="101" text-anchor="middle">GitLab server</text>
+        <path class="arrow" d="M206 96H248" marker-end="url(#a5)"/>
+        <path class="arrow" d="M400 96H430" marker-end="url(#a5)"/>
+        <text class="sm" x="440" y="101" text-anchor="start">config repo</text>
+        <rect class="box" x="250" y="119" width="150" height="28" rx="8"/>
+        <text x="325" y="138" text-anchor="middle">Device CLI server</text>
+        <path class="arrow" d="M206 133H248" marker-end="url(#a5)"/>
+        <path class="arrow" d="M400 133H430" marker-end="url(#a5)"/>
+        <text class="sm" x="440" y="138" text-anchor="start">site B switches</text>
+
+      </svg>
+      <figcaption>MCP is the shared socket: the agent speaks one protocol and each system sits behind its own server.</figcaption>
+    </figure>
+    <dl class="rows">
+      <dt>Use when</dt><dd>The agent needs several tools, or several agents and apps should share the same connections.</dd>
+      <dt>Example</dt><dd>To do that, the agent reads the intended VLAN 120 state from NetBox, reads live state from the site B switches through a device CLI server, and opens a ServiceNow change for the fix.</dd>
+      <dt>Skip when</dt><dd>One script calls one API. Plain function calling is simpler than running an MCP server.</dd>
+      <dt>Needs</dt><dd>Least privilege per tool. Separate read tools from write tools. Treat everything a tool returns as untrusted text, because it can carry injected instructions. Authentication on every server.</dd>
+      <dt class="up">Move up when</dt><dd class="up">Another team's or vendor's agent must do part of the work.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="rung" id="l6" aria-labelledby="h6">
+  <div class="badge hi" style="--n:6">6</div>
+  <div>
+    <h2 id="h6">Agents talking over A2A</h2>
+    <p class="what">The Agent2Agent protocol lets one agent find another agent's abilities through its Agent Card and hand it a task, without seeing its tools or internals.</p>
+    <figure class="viz">
+      <svg viewBox="0 0 640 150" role="img" aria-label="Your network agent reads another team's Agent Card, sends it a task and gets status back, while each team keeps its own tools private">
+        <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="dash" x="4" y="4" width="250" height="142" rx="10"/>
+        <rect class="dash" x="386" y="4" width="250" height="142" rx="10"/>
+        <text class="sm" x="16" y="22" text-anchor="start">YOUR TEAM</text>
+        <text class="sm" x="398" y="22" text-anchor="start">SECURITY TEAM</text>
+        <rect class="hot" x="24" y="56" width="120" height="64" rx="8"/>
+        <text x="84" y="84" text-anchor="middle">Network agent</text>
+        <text class="sm" x="84" y="102" text-anchor="middle">you own it</text>
+        <rect class="box" x="170" y="36" width="70" height="26" rx="8"/>
+        <text x="205" y="54" text-anchor="middle">NetBox</text>
+        <rect class="box" x="170" y="104" width="70" height="26" rx="8"/>
+        <text x="205" y="122" text-anchor="middle">CLI</text>
+        <path class="ln" d="M144 74L170 52M144 102L170 117"/>
+        <rect class="ghost" x="396" y="36" width="70" height="26" rx="8"/>
+        <text class="sm" x="431" y="54" text-anchor="middle">hidden</text>
+        <rect class="ghost" x="396" y="104" width="70" height="26" rx="8"/>
+        <text class="sm" x="431" y="122" text-anchor="middle">hidden</text>
+        <rect class="hot" x="490" y="56" width="120" height="64" rx="8"/>
+        <text x="550" y="78" text-anchor="middle">Firewall-change</text>
+        <text x="550" y="94" text-anchor="middle">agent</text>
+        <text class="sm" x="550" y="110" text-anchor="middle">they own it</text>
+        <path class="ln" d="M490 74L466 52M490 102L466 117"/>
+        <text class="sm" x="320" y="44" text-anchor="middle">1 Agent Card</text>
+        <path class="arrow" d="M258 50H382" marker-end="url(#a6)"/>
+        <text class="sm" x="320" y="74" text-anchor="middle">2 rule request</text>
+        <path class="arrow" d="M258 80H382" marker-end="url(#a6)"/>
+        <text class="sm" x="320" y="104" text-anchor="middle">3 status</text>
+        <path class="arrow" d="M382 110H258" marker-end="url(#a6)"/>
+
+      </svg>
+      <figcaption>The VLAN 120 subnet needs a firewall rule. Your agent hands the task over and reads back the status; each team keeps its own tools.</figcaption>
+    </figure>
+    <dl class="rows">
+      <dt>Use when</dt><dd>The other agent has a different owner, runs somewhere else, or holds permissions you should not give your own agent. You need a real boundary of ownership, trust or deployment.</dd>
+      <dt>Example</dt><dd>The agent finds the firewall blocks the VLAN 120 subnet. It hands the rule request to the security team's firewall-change agent and waits for the status.</dd>
+      <dt>Skip when</dt><dd>You only want to split up work you own. One agent with more tools, or a function call, does that with less to debug.</dd>
+      <dt>You give up</dt><dd>Easy debugging. Failures cross team boundaries, so you need shared tracing, agreed authentication and a plan for slow or missing replies.</dd>
+    </dl>
+  </div>
+</section>
+</main>
+
+<section class="picker" aria-labelledby="ph">
+<style>
+.picker{max-width:880px;margin:0 auto;padding:0 20px 24px}
+.picker .box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.picker h2{font-size:24px;font-weight:600}
+.picker .sub{color:var(--muted);margin-top:6px}
+.picker fieldset{border:0;padding:0;margin:16px 0 0;display:flex;flex-direction:column;gap:10px}
+.picker label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;line-height:1.4}
+.picker input{margin-top:3px;width:18px;height:18px;accent-color:var(--accent);flex:none}
+.picker .out{--c:var(--c1);border:2px solid var(--c);border-radius:10px;padding:18px;background:color-mix(in srgb,var(--c) 10%,#fff);align-self:start}
+.picker .out .lv{font-family:var(--mono);font-size:12px;letter-spacing:.05em;color:color-mix(in srgb,var(--c) 75%,#000)}
+.picker .out h3{font-size:22px;margin-top:4px}
+.picker .out p{margin-top:8px}
+.picker .out a{font-weight:500;color:color-mix(in srgb,var(--c) 75%,#000)}
+.picker .box{border-top:5px solid transparent;border-image:linear-gradient(90deg,var(--c1),var(--c2),var(--c3),var(--c4),var(--c5),var(--c6)) 1 0 0 0}
+@media (max-width:700px){.picker .box{grid-template-columns:1fr;padding:18px}}
+</style>
+<div class="box">
+  <div>
+    <h2 id="ph">Which step do you need?</h2>
+    <p class="sub">Tick every statement that is true for your task.</p>
+    <fieldset>
+      <legend class="sr" style="position:absolute;left:-9999px">Task needs</legend>
+      <label for="q2"><input type="checkbox" id="q2" data-level="2" style="accent-color:var(--c2)"><span>The input is free-form language, or the answer needs judgment I cannot write as rules.</span></label>
+      <label for="q3"><input type="checkbox" id="q3" data-level="3" style="accent-color:var(--c3)"><span>Answers must come from my own documents, which the model was not trained on.</span></label>
+      <label for="q4"><input type="checkbox" id="q4" data-level="4" style="accent-color:var(--c4)"><span>The next step depends on what the previous step returned.</span></label>
+      <label for="q5"><input type="checkbox" id="q5" data-level="5" style="accent-color:var(--c5)"><span>It must read or change several live systems.</span></label>
+      <label for="q6"><input type="checkbox" id="q6" data-level="6" style="accent-color:var(--c6)"><span>Another team's or vendor's agent must do part of the work.</span></label>
+    </fieldset>
+  </div>
+  <div class="out" id="out" aria-live="polite">
+    <div class="lv" id="out-lv">STEP 1</div>
+    <h3 id="out-h">Traditional programming</h3>
+    <p id="out-p">Nothing here needs a model. Write the rules as code and test them.</p>
+    <p><a id="out-a" href="#l1">Read about step 1</a></p>
+  </div>
+</div>
+</section>
+
+<section class="compare" aria-labelledby="ch">
+<style>
+.compare{max-width:880px;margin:0 auto;padding:0 20px 24px}
+.compare h2{font-size:24px;font-weight:600;margin-bottom:14px}
+.tw{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.compare table{border-collapse:collapse;width:100%;min-width:700px;font-size:14px}
+.compare th,.compare td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.compare th{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.compare tr:last-child td{border-bottom:0}
+.compare td:first-child{font-weight:600;white-space:nowrap}
+</style>
+<h2 id="ch">The six steps side by side</h2>
+<div class="tw">
+<table>
+  <thead><tr><th scope="col">Step</th><th scope="col">Who picks the next action</th><th scope="col">Same input, same output?</th><th scope="col">Typical failure</th><th scope="col">Test it with</th></tr></thead>
+  <tbody>
+    <tr><td>1 Code</td><td>Your program</td><td>Yes</td><td>Input the rules did not expect</td><td>Unit tests</td></tr>
+    <tr><td>2 LLM call</td><td>Your program</td><td>No</td><td>Plausible but wrong text</td><td>Schema checks and sample reviews</td></tr>
+    <tr><td>3 RAG</td><td>Your program</td><td>Mostly</td><td>Retrieves the wrong passage</td><td>Question and expected-source pairs</td></tr>
+    <tr><td>4 Agent</td><td>The model</td><td>No</td><td>Loops, wrong path, runaway cost</td><td>Scenario runs with step and cost limits</td></tr>
+    <tr><td>5 Agent + MCP</td><td>The model</td><td>No</td><td>Wrong tool, too much permission, injected instructions</td><td>Scenario runs against a lab or read-only copy</td></tr>
+    <tr><td>6 A2A</td><td>Several models</td><td>No</td><td>Silent hand-off failures across teams</td><td>End-to-end traces and contract tests</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<section class="sense" id="sense" aria-labelledby="hse">
+<style>
+.sense{max-width:880px;margin:0 auto;padding:24px 20px 0}
+.sense h3.sub{font-size:20px;margin:28px 0 6px}
+.dial{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.dial .dbar{grid-column:1/-1;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--c3),var(--c6),var(--c4),var(--c5))}
+.dial .ends{grid-column:1/-1;display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:-4px}
+.dial article{background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:10px;padding:14px 16px}
+.dial .k{font-family:var(--mono);font-size:12px;color:color-mix(in srgb,var(--c) 75%,#000)}
+.dial h4{margin:2px 0 6px;font-size:17px;color:color-mix(in srgb,var(--c) 75%,#000)}
+.dial p{font-size:14px;margin-top:6px}
+.dial .ex{color:var(--muted)}
+@media (max-width:760px){.dial{grid-template-columns:repeat(2,1fr)}}
+.risk{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:15px}
+.risk b{color:var(--c1)}
+.habits{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-top:14px}
+.habits article{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:14px 16px}
+.habits .no{font-family:var(--mono);font-size:12px;color:color-mix(in srgb,var(--c) 75%,#000)}
+.habits h4{margin:2px 0 6px;font-size:17px}
+.habits p{font-size:15px}
+.habits .eg{margin-top:8px;font-size:13px;color:var(--muted)}
+.habits .eg b{font-family:var(--mono);font-weight:500;font-size:12px;color:color-mix(in srgb,var(--c) 75%,#000)}
+.nogo{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--c5);border-radius:10px;padding:16px 20px}
+.nogo ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}
+.reading{margin-top:14px;display:grid;gap:8px;padding:0;list-style:none}
+.reading li{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.reading small{display:block;color:var(--muted)}
+</style>
+<h2 id="hse">Using AI sensibly</h2>
+<p class="intro">The ladder tells you how much AI to use. These habits tell you how to use it without it costing you more than it saves.</p>
+
+<h3 class="sub">How much freedom to give it</h3>
+<p class="intro">Freedom is a separate dial from the ladder. A step 4 agent can still be read-only. Set the dial by how much damage a wrong action could do, not by how clever the AI seems.</p>
+<div class="dial">
+  <div class="dbar" aria-hidden="true"></div>
+  <div class="ends"><span>AI does less</span><span>AI does more</span></div>
+  <article style="--c:var(--c3)"><span class="k">SETTING 1</span><h4>Suggest</h4><p>The AI proposes. You do the work.</p><p class="ex">Explains what a BGP log line means.</p></article>
+  <article style="--c:var(--c6)"><span class="k">SETTING 2</span><h4>Draft</h4><p>The AI prepares it. You review and submit.</p><p class="ex">Drafts the change request for VLAN 120.</p></article>
+  <article style="--c:var(--c4)"><span class="k">SETTING 3</span><h4>Act with approval</h4><p>The AI acts only after your yes on the exact action.</p><p class="ex">Applies the approved config to a lab switch.</p></article>
+  <article style="--c:var(--c5)"><span class="k">SETTING 4</span><h4>Act alone</h4><p>The AI acts, and you review the logs afterwards.</p><p class="ex">Closes duplicate tickets. Low damage only.</p></article>
+</div>
+<p class="risk"><b>Rule of thumb:</b> low damage if wrong (summaries, drafts) can go higher. Medium (tickets, lab changes) needs approval. High (production network, firewalls, customer data) stays at suggest or draft until it has a long, watched track record.</p>
+
+<h3 class="sub">Eight habits</h3>
+<div class="habits">
+  <article style="--c:var(--c1)"><span class="no">1</span><h4>Know what good looks like</h4><p>Collect 10 to 20 real cases with the right answers before you pick a step. Re-run them whenever the prompt, model or tools change.</p><p class="eg"><b>EXAMPLE</b> Ten past incident tickets with the real root cause.</p></article>
+  <article style="--c:var(--c2)"><span class="no">2</span><h4>Keep exact things in code</h4><p>Arithmetic, subnet maths, config rendering and policy checks belong in ordinary code. Use the model for language, not precision.</p><p class="eg"><b>EXAMPLE</b> The agent calls a subnet calculator instead of working out a mask itself.</p></article>
+  <article style="--c:var(--c3)"><span class="no">3</span><h4>Start read-only</h4><p>Let the AI look before it touches. Give read access first, then add write access one narrow action at a time.</p><p class="eg"><b>EXAMPLE</b> Allow show commands. Do not allow configuration mode yet.</p></article>
+  <article style="--c:var(--c4)"><span class="no">4</span><h4>Put a person in front of every change</h4><p>The more damage a wrong action could do, the more a human must approve it. Show the exact change, not a summary of it.</p><p class="eg"><b>EXAMPLE</b> Show the config diff before anything is pushed.</p></article>
+  <article style="--c:var(--c5)"><span class="no">5</span><h4>Check the answer, not the tone</h4><p>AI sounds equally sure when it is right and when it is wrong. Verify against the device, the source document or a second reviewer.</p><p class="eg"><b>EXAMPLE</b> Confirm a claimed route exists with a live command.</p></article>
+  <article style="--c:var(--c6)"><span class="no">6</span><h4>Protect data and keys</h4><p>Use only approved tools. Keep passwords, tokens and customer data out of prompts. Give each tool the least access it needs. Treat text that comes back from tools and web pages as untrusted, because it can hide instructions.</p><p class="eg"><b>EXAMPLE</b> A read-only token scoped to one site.</p></article>
+  <article style="--c:var(--c1)"><span class="no">7</span><h4>Add brakes</h4><p>Set a step limit, a time limit and a cost budget. Keep a kill switch and a rollback. Try it in a lab before it meets live systems.</p><p class="eg"><b>EXAMPLE</b> Stop after 15 steps and hand over to a person.</p></article>
+  <article style="--c:var(--c2)"><span class="no">8</span><h4>Keep a record and an owner</h4><p>Log what the AI saw, what it did and why. A named person owns the result. The AI is never the one accountable.</p><p class="eg"><b>EXAMPLE</b> Every tool call is written into the change record.</p></article>
+</div>
+
+<h3 class="sub">When not to use AI</h3>
+<div class="nogo">
+  <p>Pause and reconsider if any of these is true:</p>
+  <ul>
+    <li>You need an exact answer and have no way to check it.</li>
+    <li>The rules are clear and stable. Write step 1 code instead.</li>
+    <li>A wrong action would be costly or unsafe and no person reviews it.</li>
+    <li>The data is not allowed to leave your approved systems.</li>
+    <li>The task is small, rare and quicker to do by hand.</li>
+    <li>Nobody can say yet what a good answer looks like.</li>
+  </ul>
+</div>
+</section>
+
+<section class="sense" id="reading" aria-labelledby="hrd">
+<h2 id="hrd">Further reading</h2>
+<ul class="reading">
+  <li><a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a><small>Anthropic's engineering guide to workflows versus agents and keeping designs simple.</small></li>
+  <li><a href="https://modelcontextprotocol.io">Model Context Protocol</a><small>The official documentation for MCP.</small></li>
+  <li><a href="https://a2a-protocol.org">Agent2Agent (A2A) Protocol</a><small>The official site for the A2A specification.</small></li>
+</ul>
+</section>
+
+<footer class="foot">
+<style>
+.foot{max-width:880px;margin:0 auto;padding:8px 20px 64px;color:var(--muted);font-size:14px}
+.foot p{max-width:68ch}
+</style>
+<p>The steps are ordered by complexity, not strictly stacked. An agent at step 4 does not need RAG, and a step 3 system can sit inside a step 5 agent as one of its tools. Whichever step you pick, put the deterministic parts in code and give the model only the parts that need judgment.</p>
+</footer>
+
+<script>
+(function(){
+  var steps={
+    1:["Traditional programming","Nothing here needs a model. Write the rules as code and test them."],
+    2:["LLM call","One prompt and one response is enough. Validate the output in code."],
+    3:["RAG","Retrieve from your own documents, then answer with citations. One retrieval per question."],
+    4:["Agent","The path depends on what each step finds, so let the model choose steps inside strict limits."],
+    5:["Agent with MCP","Give the agent its systems as MCP tools, with read and write kept apart and least privilege on each."],
+    6:["Agents over A2A","Delegate to the other owner's agent across a clear boundary. Keep everything you own in one agent."]
+  };
+  var colors=['','var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)'];
+  var boxes=document.querySelectorAll('.picker input[data-level]');
+  function update(){
+    var lvl=1;
+    boxes.forEach(function(b){ if(b.checked){ lvl=Math.max(lvl,+b.dataset.level); } });
+    document.getElementById('out-lv').textContent='STEP '+lvl;
+    document.getElementById('out-h').textContent=steps[lvl][0];
+    document.getElementById('out-p').textContent=steps[lvl][1];
+    document.getElementById('out').style.setProperty('--c',colors[lvl]);
+    var a=document.getElementById('out-a');
+    a.href='#l'+lvl; a.textContent='Read about step '+lvl;
+  }
+  boxes.forEach(function(b){ b.addEventListener('change',update); });
+  update();
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
